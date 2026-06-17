@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>単元別・英語学習アプリ</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f7f9fa;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        
+        /* 📁 単元選択エリアのデザイン */
+        .category-select-area {
+            margin-bottom: 15px;
+            font-size: 16px;
+            color: #333;
+            font-weight: bold;
+        }
+        select {
+            padding: 8px 16px;
+            font-size: 16px;
+            border-radius: 8px;
+            border: 2px solid #1e90ff;
+            outline: none;
+            cursor: pointer;
+            background-color: white;
+        }
+
+        /* 🔄 モード切り替えタブのデザイン */
+        .mode-switcher {
+            margin-bottom: 20px;
+            background-color: #e4e7eb;
+            padding: 5px;
+            border-radius: 30px;
+            display: flex;
+        }
+        .mode-btn {
+            background: none;
+            color: #747d8c;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin: 0;
+        }
+        .mode-btn.active {
+            background-color: #ffffff;
+            color: #1e90ff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        /* メインカード */
+        .card-container {
+            background-color: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.08);
+            text-align: center;
+            width: 500px;
+        }
+        .title {
+            font-size: 14px;
+            color: #aaa;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+        }
+        .jpn-sentence {
+            font-size: 22px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            min-height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* ⌨️ 入力判定モード用のエリア */
+        input[type="text"] {
+            width: 90%;
+            padding: 12px 15px;
+            font-size: 18px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { border-color: #1e90ff; }
+        .result-area {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 25px;
+            min-height: 50px;
+        }
+        .correct { color: #2ed573; }
+        .incorrect { color: #ff4757; }
+
+        /* 👀 シンプル暗記モード用のエリア */
+        .eng-sentence {
+            font-size: 24px;
+            color: #1e90ff;
+            font-weight: bold;
+            margin-bottom: 40px;
+            min-height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* ボタン全般 */
+        button.action-btn {
+            background-color: #1e90ff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+        }
+        button.action-btn:hover { background-color: #0056b3; }
+        .nav-btn { background-color: #747d8c; }
+        .nav-btn:hover { background-color: #57606f; }
+        .shuffle-btn { background-color: #ffa500; }
+        .shuffle-btn:hover { background-color: #cc8400; }
+    </style>
+</head>
+<body>
+
+<div class="category-select-area">
+    学習する単元：
+    <select id="categorySelect" onchange="changeCategory()">
+        <option value="all">🌟 すべての単元</option>
+        <option value="travel">基礎英単語NO.1</option>
+        <option value="B">論表</option>
+    </select>
+</div>
+
+<div class="mode-switcher">
+    <button id="btnInputMode" class="mode-btn active" onclick="switchMode('input')">⌨️ 入力判定モード</button>
+    <button id="btnSimpleMode" class="mode-btn" onclick="switchMode('simple')">👀 シンプル暗記モード</button>
+</div>
+
+<div class="card-container">
+    <div class="title" id="counter">第 1 問</div>
+    
+    <div class="jpn-sentence" id="jpnSentence">Loading...</div>
+    
+    <div id="inputModeArea">
+        <input type="text" id="userInput" placeholder="ここに英文を入力" autocomplete="off">
+        <div class="result-area" id="resultMessage"></div>
+        <button id="inputActionBtn" class="action-btn" onclick="handleInputAction()">答え合わせ</button>
+    </div>
+    
+    <div id="simpleModeArea" style="display: none;">
+        <div class="eng-sentence" id="engSentence" style="visibility: hidden;">English</div>
+        <button id="simpleActionBtn" class="action-btn" onclick="handleSimpleAction()">答えを見る</button>
+    </div>
+    
+    <div style="margin-top: 15px;">
+        <button class="action-btn shuffle-btn" onclick="shuffleQuiz()">🔀 シャッフル</button>
+    </div>
+</div>
+
+<script>
+    // 💡 マスター問題リスト
+    const allQuizList = [
+        { jpn: "何か、（ある）物", eng: "something", cat: "travel" },
+        { jpn: "（ある）人", eng: "someone", cat: "travel" },
+        { jpn: "話す", eng: "speak", cat: "travel" },
+        { jpn: "話す", eng: "talk", cat: "travel" },
+        { jpn: "〜と言う", eng: "say", cat: "travel" },
+        { jpn: "（人）に〜のことを話す", eng: "tell (人) about ~", cat: "travel" },
+        { jpn: "（人）に〜と言う", eng: "tell (人) (that) SV", cat: "travel" },
+        { jpn: "〜を見る", eng: "look at ~", cat: "travel" },
+        { jpn: "〜が見える、〜が〜するのを見る", eng: "see", cat: "travel" },
+        { jpn: "〜を（じっと）見る、〜に注意する、〜を監視する", eng: "watch", cat: "travel" },
+        { jpn: "〜を聴く、〜に耳を傾ける", eng: "listen to ~", cat: "travel" },
+        { jpn: "〜が〜聞こえる、〜（that）SV〜という話を聞いている", eng: "hear", cat: "travel" },
+        { jpn: "（具体的な）言語、（漠然と）言語", eng: "language", cat: "travel" },
+        { jpn: "ニュース", eng: "news", cat: "travel" },
+        { jpn: "映画", eng: "movie", cat: "travel" },
+        { jpn: "情報", eng: "information", cat: "travel" },
+        { jpn: "意見", eng: "opinion", cat: "travel" },
+        { jpn: "〜に答える、答え", eng: "answer", cat: "travel" },
+        { jpn: "（文を）書く、（名前・文章など）を書く", eng: "write", cat: "travel" },
+        { jpn: "（本などを）読む、〜を読む", eng: "read", cat: "travel" },
+        { jpn: "（人）と会う、〜を出迎える", eng: "meet", cat: "travel" },
+        { jpn: "〜を紹介する、〜（思想・技術など）を導入する", eng: "introduce", cat: "travel" },
+        { jpn: "〜を招く", eng: "invite", cat: "travel" },
+        { jpn: "〜に加わる、（議論・活動などに）参加する", eng: "join", cat: "travel" },
+        { jpn: "〜と感じる、〜と感じられる", eng: "feel", cat: "travel" },
+        { jpn: "（〜について）知る、学ぶ、（知識・技術などを）身につける", eng: "learn", cat: "travel" },
+        { jpn: "学ぶ、（学科・科目などを）学ぶ", eng: "study", cat: "travel" },
+        { jpn: "〜を見つける、〜（that）SV〜だと分かる", eng: "find", cat: "travel" },
+        { jpn: "〜を理解している、〜と聞いている", eng: "understand", cat: "travel" },
+        { jpn: "〜を覚えている、〜することを覚えている", eng: "remember", cat: "travel" },
+        { jpn: "〜を忘れる、〜することを忘れる、忘れる", eng: "forget", cat: "travel" },
+        { jpn: "（〜の）記憶力、（しばしば-ies）思い出", eng: "memory", cat: "travel" },
+        { jpn: "〜を見せる、示す、〜を案内する", eng: "show", cat: "travel" },
+        { jpn: "〜を意味する、〜（to do）〜するつもりだ", eng: "mean", cat: "travel" },
+        { jpn: "（人・動物が）走る、〜を経営する", eng: "run", cat: "travel" },
+        { jpn: "座っている、座る", eng: "sit", cat: "travel" },
+        { jpn: "立っている、立ちあがる", eng: "stand", cat: "travel" },
+        { jpn: "眠る、睡眠", eng: "sleep", cat: "travel" },
+        { jpn: "〜を（しっかり）持つ、維持する", eng: "hold", cat: "travel" },
+        { jpn: "〜を押す", eng: "push", cat: "travel" },
+        { jpn: "（山、木、階段などに）登る", eng: "climb", cat: "travel" },
+        { jpn: "（場所を）訪問する、訪問", eng: "visit", cat: "travel" },
+        { jpn: "動く、移動する、〜を感動させる", eng: "move", cat: "travel" },
+        { jpn: "戻る、〜を返却する", eng: "return", cat: "travel" },
+        { jpn: "旅行する、移動する、進む", eng: "travel", cat: "travel" },
+        { jpn: "〜に入る、〜を入力する", eng: "enter", cat: "travel" },
+        { jpn: "〜に向かって", eng: "toward", cat: "travel" },
+        { jpn: "（〜に向けて）出発する、〜から出て行く", eng: "leave", cat: "travel" },
+        { jpn: "〜に到着する", eng: "arrive at ~", cat: "travel" },
+        { jpn: "（自転車・馬などに）乗って行く", eng: "ride", cat: "travel" },
+        { jpn: "飛ぶ、飛行機で行く、ハエ", eng: "fly", cat: "travel" },
+        { jpn: "（車・自転車などを）駐車する、公園", eng: "park", cat: "travel" },
+        { jpn: "AをBへ持って行く、連れて行く", eng: "take A to B", cat: "travel" },
+        { jpn: "AをBへ持って来る、連れて来る", eng: "bring A to B", cat: "travel" },
+        { jpn: "〜を運ぶ", eng: "carry", cat: "travel" },
+        { jpn: "（人）を（車で）迎えに行く、（物）を取りに行く、〜を拾う", eng: "pick ~ up", cat: "travel" },
+        { jpn: "〜を受け取る、（病気に）なる、〜を買いにいく", eng: "get", cat: "travel" },
+        { jpn: "〜を取る、（時間などを）必要とする", eng: "take", cat: "travel" },
+        { jpn: "〜を捕まえる、（ぎりぎりで）〜に間に合う", eng: "catch", cat: "travel" },
+        { jpn: "（物）を受け取る、（教育・被害などを）受ける", eng: "receive", cat: "travel" },
+        { jpn: "〜を与える、〜を行う", eng: "give", cat: "travel" },
+        { jpn: "〜を送る", eng: "send", cat: "travel" },
+        { jpn: "〜をとっておく、〜の状態に保つ", eng: "keep", cat: "travel" },
+        { jpn: "（自分自身の、）〜を所有している", eng: "own", cat: "travel" },
+        { jpn: "（〜に）起こる、たまたま〜する", eng: "happen", cat: "travel" },
+        { jpn: "現れる、〜のように思える", eng: "appear", cat: "travel" },
+        { jpn: "〜を続ける、続く", eng: "continue", cat: "travel" },
+        { jpn: "家、家に［で、を］", eng: "home", cat: "travel" },
+        { jpn: "階、床", eng: "floor", cat: "travel" },
+        { jpn: "暮らす、生活を送る", eng: "live", cat: "travel" },
+        { jpn: "（ある場所に）いる、滞在", eng: "stay", cat: "travel" },
+        { jpn: "〜に電話する、〜と呼ぶ", eng: "call", cat: "travel" },
+        { jpn: "〜をきれいにする、きれいな", eng: "clean", cat: "travel" },
+        { jpn: "〜を磨く", eng: "brush", cat: "travel" },
+        { jpn: "服（複数扱い）", eng: "clothes", cat: "travel" },
+        { jpn: "〜を身につけている（状態）", eng: "wear", cat: "travel" },
+        { jpn: "〜を置く、入れる、（言葉で）〜を表現する", eng: "put", cat: "travel" },
+        { jpn: "〜を置く", eng: "set", cat: "travel" },
+        { jpn: "〜を閉める、近い", eng: "close", cat: "travel" },
+        { jpn: "〜を打つ", eng: "hit", cat: "travel" },
+        { jpn: "〜を建てる、築く", eng: "build", cat: "travel" },
+        { jpn: "〜を楽しむ", eng: "enjoy", cat: "travel" },
+        { jpn: "〜を笑う", eng: "laugh at ~", cat: "travel" },
+        { jpn: "（最も）気に入った、お気に入りの人［物］", eng: "favorite", cat: "travel" },
+        { jpn: "幸せな、うれしい", eng: "happy", cat: "travel" },
+        { jpn: "（人が）悲しい、（事柄が）悲しい", eng: "sad", cat: "travel" },
+        { jpn: "〜を恐れる、〜ではないかと心配する", eng: "afraid", cat: "travel" },
+        { jpn: "（自分の過去を）すまなく思って、気の毒に思って", eng: "sorry", cat: "travel" },
+        { jpn: "怒って", eng: "angry", cat: "travel" },
+        { jpn: "泣く、泣き声、叫び声", eng: "cry", cat: "travel" },
+        { jpn: "〜を心配する、心配（事）", eng: "worry", cat: "travel" },
+        { jpn: "〜に驚く", eng: "be surprised at ~", cat: "travel" },
+        { jpn: "〜を誇りに思っている", eng: "be proud of ~", cat: "travel" },
+        { jpn: "生活、人生、生命", eng: "life", cat: "travel" },
+        { jpn: "夢、夢を見る", eng: "dream", cat: "travel" },
+        { jpn: "〜と結婚する", eng: "marry", cat: "travel" },
+        { jpn: "（人・生物が）死ぬ、（植物が）枯れる", eng: "die", cat: "travel" },
+        { jpn: "〜に勝つ、（賞などを）勝ち取る、勝つ", eng: "win", cat: "travel" },
+        { jpn: "〜を失う、負ける", eng: "lose", cat: "travel" },
+        { jpn: "健康（不可算）", eng: "health", cat: "travel" },
+        { jpn: "人間（可算）、人間の", eng: "human", cat: "travel" },
+        { jpn: "人（可算）", eng: "person", cat: "travel" },
+        { jpn: "人々", eng: "people", cat: "travel" },
+        { jpn: "近所の人", eng: "neighbor", cat: "travel" },
+        { jpn: "（人）を手伝う、助ける、助け", eng: "help", cat: "travel" },
+        { jpn: "成長する、大人になる、栽培する", eng: "grow", cat: "travel" },
+        
+        { jpn: "富士山の山頂はこの時期だいたい雪で覆われている", eng: "The top of Mt.Fuji is usually covered with snow at this time of year", cat: "B" },
+        { jpn: "もしマンガフェスティバルに来たらあなたは喜ぶでしょう", eng: "You'll be pleased if you come to the manga festival", cat: "B" },
+        { jpn: "私の姉はフランス人の画家と結婚している", eng: "My sister is married to a French painter", cat: "B" },
+        { jpn: "このバックパックは兄によって私に与えられた", eng: "This backpack was given to me by my brother", cat: "B" }
+    ];
+
+    let currentQuizList = [...allQuizList];
+    let currentIndex = 0;
+    let currentMode = 'input';
+    let isAnswerChecked = false; // 💡 入力判定モードで答え合わせが終わったかの状態
+    let isAnswerShowing = false; // 💡 シンプルモードで答えが表示されているかの状態
+
+    // 📁 単元を切り替えるプログラム
+    function changeCategory() {
+        const selectedCat = document.getElementById("categorySelect").value;
+        if (selectedCat === "all") {
+            currentQuizList = [...allQuizList];
+        } else {
+            currentQuizList = allQuizList.filter(quiz => quiz.cat === selectedCat);
+        }
+        currentIndex = 0;
+        showQuestion();
+    }
+
+    // 🔄 モードを切り替えるプログラム
+    function switchMode(mode) {
+        currentMode = mode;
+        const btnInput = document.getElementById("btnInputMode");
+        const btnSimple = document.getElementById("btnSimpleMode");
+        const areaInput = document.getElementById("inputModeArea");
+        const areaSimple = document.getElementById("simpleModeArea");
+
+        if (mode === 'input') {
+            btnInput.classList.add("active");
+            btnSimple.classList.remove("active");
+            areaInput.style.display = "block";
+            areaSimple.style.display = "none";
+        } else {
+            btnInput.classList.remove("active");
+            btnSimple.classList.add("active");
+            areaInput.style.display = "none";
+            areaSimple.style.display = "block";
+        }
+        showQuestion();
+    }
+
+    // 📋 問題を表示するプログラム
+    function showQuestion() {
+        if (currentQuizList.length === 0) {
+            document.getElementById("counter").innerText = "第 0 問";
+            document.getElementById("jpnSentence").innerText = "該当する問題がありません。";
+            return;
+        }
+
+        const currentQuiz = currentQuizList[currentIndex];
+        
+        // カウンターと日本語の更新
+        document.getElementById("counter").innerText = `第 ${currentIndex + 1} 問 / 全 ${currentQuizList.length} 問`;
+        document.getElementById("jpnSentence").innerText = currentQuiz.jpn;
+
+        // ⌨️ 入力判定モードの初期化
+        document.getElementById("userInput").value = "";
+        document.getElementById("userInput").disabled = false; // 入力欄を復活
+        document.getElementById("resultMessage").innerText = "";
+        document.getElementById("resultMessage").className = "result-area";
+        
+        isAnswerChecked = false;
+        const inputBtn = document.getElementById("inputActionBtn");
+        inputBtn.innerText = "答え合わせ";
+        inputBtn.className = "action-btn"; // 青色に戻す
+
+        // 👀 シンプル暗記モードの初期化
+        const engSentence = document.getElementById("engSentence");
+        engSentence.innerText = currentQuiz.eng;
+        engSentence.style.visibility = "hidden";
+
+        isAnswerShowing = false;
+        const simpleBtn = document.getElementById("simpleActionBtn");
+        simpleBtn.innerText = "答えを見る";
+        simpleBtn.className = "action-btn";
+    }
+
+    // ⌨️ 💡 入力判定モードのボタン処理
+    function handleInputAction() {
+        if (currentQuizList.length === 0) return;
+
+        const inputBtn = document.getElementById("inputActionBtn");
+
+        if (!isAnswerChecked) {
+            // 1. まだ答え合わせをしていない場合：判定してボタンを「次の文章」に変える
+            const userAnswer = document.getElementById("userInput").value.trim();
+            const correctAnswer = currentQuizList[currentIndex].eng.trim();
+            const resultMessage = document.getElementById("resultMessage");
+
+            if (userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+                resultMessage.innerText = "⭕ 正解です！";
+                resultMessage.className = "result-area correct";
+            } else {
+                resultMessage.innerText = `❌ 不正解... 正解は: ${correctAnswer}`;
+                resultMessage.className = "result-area incorrect";
+            }
+
+            document.getElementById("userInput").disabled = true; // 答え合わせ後は入力をロック
+            isAnswerChecked = true;
+            inputBtn.innerText = "次の文章 ➡️";
+            inputBtn.className = "action-btn nav-btn"; // グレーに変更
+        } else {
+            // 2. すでに答え合わせ済みの場合：次の問題へ
+            nextQuestion();
+        }
+    }
+
+    // 👀 シンプル暗記モードのボタン処理
+    function handleSimpleAction() {
+        if (currentQuizList.length === 0) return;
+
+        const simpleBtn = document.getElementById("simpleActionBtn");
+
+        if (!isAnswerShowing) {
+            document.getElementById("engSentence").style.visibility = "visible";
+            isAnswerShowing = true;
+            simpleBtn.innerText = "次の文章 ➡️";
+            simpleBtn.className = "action-btn nav-btn";
+        } else {
+            nextQuestion();
+        }
+    }
+
+    // ➡️ 次の問題に進む
+    function nextQuestion() {
+        if (currentQuizList.length === 0) return;
+        
+        currentIndex++;
+        if (currentIndex >= currentQuizList.length) {
+            currentIndex = 0;
+        }
+        showQuestion();
+    }
+
+    // 🔀 配列をシャッフルする
+    function shuffleQuiz() {
+        if (currentQuizList.length <= 1) return;
+
+        for (let i = currentQuizList.length - 1; i > 0; i--) {
+            const r = Math.floor(Math.random() * (i + 1));
+            const tmp = currentQuizList[i];
+            currentQuizList[i] = currentQuizList[r];
+            currentQuizList[r] = tmp;
+        }
+        
+        currentIndex = 0;
+        showQuestion();
+    }
+
+    window.onload = function() {
+        showQuestion();
+    };
+</script>
+
+</body>
+</html>
